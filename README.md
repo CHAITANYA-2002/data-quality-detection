@@ -1,131 +1,69 @@
-# BAD_DATA: A Machine Learning Approach for Detecting Corrupt Data
+# BAD_DATA
 
-## 📌 Overview
-This repository contains a Jupyter Notebook that explores **bad data detection using machine learning**. The project introduces **artificial errors** into a dataset, processes the data to clean and encode it, and then trains a **Random Forest and XGBoost model** to detect the errors. Additionally, performance is evaluated on a **newly generated test dataset** to verify the model's generalization ability.
+Machine learning workflow for detecting corrupted tabular records in a housing dataset. The notebook creates controlled data-quality issues, cleans and encodes the data, trains classifiers, and compares model behavior on generated bad-data samples.
 
----
+## Why This Project Matters
 
-## 📂 Repository Structure
-```
+Real datasets often contain missing values, invalid categories, outliers, and logical inconsistencies. This project treats those issues as a supervised detection problem so they can be flagged before downstream modeling or analytics.
+
+## Core Workflow
+
+1. Load the housing dataset.
+2. Inject synthetic corruption into selected columns.
+3. Preprocess categorical and numerical features.
+4. Engineer additional signals such as price-per-area and transformed numerical features.
+5. Train and compare tree-based classifiers.
+6. Review confusion matrices, feature importance, and accuracy comparisons.
+
+## Data Issues Simulated
+
+| Issue Type | Examples |
+|---|---|
+| Missing values | Random blank values across selected features |
+| Invalid values | Placeholder strings, malformed categories, impossible entries |
+| Outliers | Unrealistic negative or extreme numerical values |
+| Logical conflicts | Inconsistent categorical combinations |
+
+## Repository Structure
+
+```text
 BAD_DATA/
-│-- Data/                     # Contains the dataset used for training and testing
-│-- bad_data.ipynb            # Jupyter Notebook with all steps: data corruption, cleaning, training, and evaluation
-│-- README.md                 # Documentation of the repository
+|-- Data/
+|-- bad_data.ipynb
+|-- requirements.txt
+|-- README.md
 ```
 
----
+## Tech Stack
 
-## 📊 Dataset Information
-**Dataset Name:** `Housing.csv`
+| Area | Tools |
+|---|---|
+| Language | Python |
+| Data handling | pandas, NumPy |
+| Modeling | scikit-learn, XGBoost |
+| Visualization | matplotlib, seaborn |
+| Environment | Jupyter Notebook |
 
-### 📑 Description:
-The dataset contains various features about housing properties, including:
-- **price**: The price of the property
-- **area**: Size of the house in square feet
-- **bedrooms, bathrooms, stories**: Property specifications
-- **parking**: Number of available parking spaces
-- **furnishingstatus**: Whether the house is furnished, semi-furnished, or unfurnished
-- **mainroad, guestroom, basement, hotwaterheating, airconditioning, prefarea**: Boolean attributes describing property features
+## Getting Started
 
-### 🔍 Data Corruption Applied:
-To simulate real-world bad data scenarios, the following corruptions were introduced:
-- **Missing Values**: Randomly removed data from different features
-- **Invalid Values**: Injected incorrect entries such as "unknown", "error", "###", or out-of-range values
-- **Outliers**: Generated unrealistic negative and extreme values for numerical fields
-- **Logical Inconsistencies**: Introduced conflicting values in categorical fields
-
----
-
-## ⚙ Machine Learning Pipeline
-### **Step 1: Data Preprocessing**
-- Identify and replace invalid categorical values
-- Convert non-numeric values to NaN in numerical columns
-- Handle missing values using the most frequent value imputation
-- Encode categorical variables using Label Encoding
-
-### **Step 2: Feature Engineering**
-To improve model accuracy, additional features were created:
-- **Price per square foot** (`price / area`)
-- **Bathroom-to-bedroom ratio** (`bathrooms / bedrooms`)
-- **Log transformation** for `price` and `area` to handle skewed distributions
-
-### **Step 3: Model Training**
-Two machine learning models were trained to detect bad data:
-1. **Random Forest Classifier** (Baseline Model)
-2. **XGBoost Classifier** (Optimized Model for Better Accuracy)
-
-Both models were evaluated using:
-- **Accuracy Score**
-- **Precision & Recall**
-- **Confusion Matrix**
-- **Feature Importance Analysis**
-
-### **Step 4: Model Evaluation on New Bad Data**
-A separate test dataset was generated with **different types of corruptions** to assess the model's generalization ability. The performance on this test set was compared to the training results.
-
----
-
-## 🔥 Optimization Strategies Used
-To improve model accuracy, the following enhancements were applied:
-1. **Hyperparameter Tuning** using `RandomizedSearchCV` to find the best model parameters
-2. **Feature Engineering** to create new meaningful attributes
-3. **Using XGBoost**, which handles missing values more effectively than Random Forest
-4. **Comparison of model accuracy on training vs unseen test data**
-
----
-
-## 📈 Results & Visualizations
-Several visualizations were included in the notebook to analyze model performance:
-- **Feature Distributions:** Initial dataset visualization
-- **Missing & Corrupt Data Count:** Bar plot showing injected errors
-- **Confusion Matrix:** Evaluating model classification performance
-- **Feature Importance:** Identifying the most important attributes for bad data detection
-- **Accuracy Comparison Chart:** Comparing Random Forest vs Tuned Random Forest vs XGBoost
-
----
-
-## 🛠 Installation & Usage
-### **1️⃣ Clone the Repository**
 ```bash
-git clone https://github.com/CHAIYANYA-2002/BAD_DATA.git
+git clone https://github.com/CHAITANYA-2002/BAD_DATA.git
 cd BAD_DATA
-```
-
-### **2️⃣ Install Dependencies**
-```bash
-pip install pandas numpy scikit-learn matplotlib seaborn xgboost
-pip install -r reuirements.txt
-```
-
-### **3️⃣ Run the Jupyter Notebook**
-```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install pandas numpy scikit-learn xgboost matplotlib seaborn jupyter
 jupyter notebook bad_data.ipynb
 ```
 
----
+## Review Checklist
 
-## 🚀 Expected Results
-After running the notebook, the following outputs should be observed:
-- **Random Forest Accuracy:** ~80%
-- **Tuned Random Forest Accuracy:** ~85%
-- **XGBoost Accuracy:** ~90-95%
-- **Successful bad data detection** in both training and test datasets
+- Open `bad_data.ipynb` for the full experiment.
+- Review the corruption generation logic before model training.
+- Compare model metrics and confusion matrices.
+- Inspect feature importance to understand what the classifiers are learning.
 
----
+## Future Improvements
 
-## 📌 Future Improvements
-- Experiment with **Deep Learning models** for anomaly detection
-- Implement **autoencoder-based outlier detection**
-- Enhance bad data generation using **synthetic data techniques**
-- Deploy the model using **Flask or FastAPI** for real-time bad data detection
-
----
-
-## 👨‍💻 Contributors
-- **Chaitanya-2002** (Repository Owner & Developer)
-
----
-
-## 📜 License
-This project is licensed under the **MIT License**. Feel free to modify and improve it!
-
+- Add a lightweight `src/` pipeline so the notebook logic can be reused from the command line.
+- Add tests for corruption generation and preprocessing.
+- Add a small Streamlit or FastAPI demo for interactive bad-record detection.
