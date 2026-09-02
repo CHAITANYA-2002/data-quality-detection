@@ -1,0 +1,45 @@
+# A precision-first variant: fewer false positives, at the cost of recall.
+#
+# Use this when every flagged record costs an analyst's time and the review
+# queue is the binding constraint. Compare against configs/default.yaml with:
+#
+#   dqd --config configs/high_precision.yaml evaluate
+
+corruption:
+  rate: 0.15
+  seed: 42
+  replicas: 8
+  weights:
+    missing: 0.18
+    type_violation: 0.12
+    range_violation: 0.12
+    unknown_category: 0.12
+    unit_scale: 0.12
+    digit_transposition: 0.12
+    column_swap: 0.10
+    duplicate_row: 0.06
+    plausible_outlier: 0.06
+
+split:
+  test_size: 0.25
+  val_size: 0.20
+  seed: 7
+
+model:
+  # logistic_regression trades ~10 points of recall for ~6 points of precision
+  # on this data; see the estimator comparison in the README.
+  name: logistic_regression
+  seed: 42
+  params:
+    C: 0.5
+  compare_with:
+    - random_forest
+
+threshold:
+  objective: recall_at_precision
+  min_precision: 0.95
+
+paths:
+  data: data/raw/housing.csv
+  artifacts: artifacts/high_precision
+  images: docs/images/high_precision

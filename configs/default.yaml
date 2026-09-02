@@ -1,0 +1,53 @@
+# Default run configuration for `dqd`.
+# Every field is validated by dqd.config.Settings on load: an unknown key or an
+# out-of-range value fails at startup instead of halfway through training.
+
+corruption:
+  # Fraction of rows that receive exactly one defect family.
+  rate: 0.15
+  seed: 42
+  # Independent corruption passes per split; expands the evaluation set
+  # without letting a clean row cross the train/test boundary.
+  replicas: 8
+  # Relative frequency of each defect family. Hard defects (top block) break the
+  # schema contract and are caught deterministically by tier 1. Soft defects
+  # (bottom block) satisfy every rule and are the reason tier 2 exists.
+  weights:
+    missing: 0.18
+    type_violation: 0.12
+    range_violation: 0.12
+    unknown_category: 0.12
+    unit_scale: 0.12
+    digit_transposition: 0.12
+    column_swap: 0.10
+    duplicate_row: 0.06
+    plausible_outlier: 0.06
+
+split:
+  # Applied to the CLEAN data, before any corruption is injected.
+  test_size: 0.25
+  val_size: 0.20
+  seed: 7
+
+model:
+  # random_forest is the default because it is the only candidate that covers
+  # eight of the nine defect families at >= 0.93 recall. logistic_regression
+  # scores a higher F1 but is close to blind on column_swap; see
+  # docs/FINDINGS.md for the full comparison.
+  name: random_forest
+  seed: 42
+  params: {}
+  compare_with:
+    - hist_gradient_boosting
+    - logistic_regression
+
+threshold:
+  # f1                  -> maximise F1 on the validation split
+  # recall_at_precision -> maximise recall subject to precision >= min_precision
+  objective: f1
+  min_precision: 0.90
+
+paths:
+  data: data/raw/housing.csv
+  artifacts: artifacts
+  images: docs/images

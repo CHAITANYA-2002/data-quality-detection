@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --upgrade pip ruff
+      - run: ruff check src tests
+      - run: ruff format --check src tests
+
+  test:
+    name: Test (py${{ matrix.python-version }} on ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.11", "3.12"]
+        exclude:
+          - os: windows-latest
+            python-version: "3.10"
+          - os: windows-latest
+            python-version: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e ".[dev]"
+      - name: Run tests with coverage
+        run: python -m pytest --cov=dqd --cov-report=xml --cov-report=term-missing
+      - name: Upload coverage
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+  pipeline:
+    name: End-to-end pipeline
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Profile the reference data
+        run: dqd profile
+      - name: Train, evaluate and render every figure
+        run: dqd report
+      - name: Fail if the shipped system regresses
+        run: |
+          python - <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          summary = json.loads(Path("artifacts/summary.json").read_text())
+          shipped = next(s for s in summary["strategies"] if s["strategy"] == "rules_or_model")
+          rules = next(s for s in summary["strategies"] if s["strategy"] == "rules_only")
+
+          failures = []
+          if rules["precision"] < 1.0:
+              failures.append(f"tier 1 fired on a clean record: precision={rules['precision']:.4f}")
+          if shipped["recall"] < 0.85:
+              failures.append(f"recall regressed: {shipped['recall']:.4f} < 0.85")
+          if shipped["precision"] < 0.75:
+              failures.append(f"precision regressed: {shipped['precision']:.4f} < 0.75")
+          if shipped["f1"] < 0.82:
+              failures.append(f"F1 regressed: {shipped['f1']:.4f} < 0.82")
+
+          hard = [r for r in summary["per_defect_recall"]
+                  if r["family"] == "hard" and r["strategy"] == "rules_only"]
+          missed = [r["defect"] for r in hard if r["recall"] < 1.0]
+          if missed:
+              failures.append(f"tier 1 missed hard defects: {', '.join(missed)}")
+
+          if failures:
+              print("\n".join(f"FAIL: {line}" for line in failures))
+              sys.exit(1)
+          print(f"OK  precision={shipped['precision']:.4f} recall={shipped['recall']:.4f} f1={shipped['f1']:.4f}")
+          PY
+      - name: Upload evaluation artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation
+          path: |
+            artifacts/*.csv
+            artifacts/summary.json
+            docs/images/*.png
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t dqd:ci .
+      - name: Smoke-test the served API
+        run: |
+          docker run -d --name dqd -p 8000:8000 dqd:ci
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health; then break; fi
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8000/health | grep '"model_loaded":true'
+          docker rm -f dqd

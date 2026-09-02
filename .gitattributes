@@ -1,0 +1,15 @@
+# Normalise line endings so CI on Linux sees the same bytes as a Windows checkout.
+* text=auto eol=lf
+
+*.py    text eol=lf
+*.yaml  text eol=lf
+*.yml   text eol=lf
+*.toml  text eol=lf
+*.md    text eol=lf
+*.csv   text eol=lf
+*.ipynb text eol=lf
+Makefile   text eol=lf
+Dockerfile text eol=lf
+
+*.png binary
+*.joblib binary
